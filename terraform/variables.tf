@@ -41,39 +41,45 @@ variable "proxmox_node" {
 # --- Storage / networking ---
 
 variable "datastore_id" {
-  description = "Proxmox storage ID for the VM disk and downloaded image (must have 'Import' content enabled)"
+  description = "Proxmox storage ID for the LXC root filesystems (must support container root directories)"
   type        = string
   default     = "local-lvm"
 }
 
+variable "template_datastore_id" {
+  description = "Proxmox storage ID for the Debian LXC template (must support container templates)"
+  type        = string
+  default     = "local"
+}
+
 variable "network_bridge" {
-  description = "Proxmox network bridge for the VM's NIC"
+  description = "Proxmox network bridge for the LXC network interfaces"
   type        = string
   default     = "vmbr0"
 }
 
 variable "vlan_id" {
-  description = "VLAN tag for the VM's NIC, or null for none"
+  description = "VLAN tag for the LXCs' network interfaces, or null for none"
   type        = number
   default     = null
 }
 
-# --- VM sizing ---
+# --- Manager LXC sizing ---
 
 variable "vm_name" {
-  description = "Name of the manager VM"
+  description = "Hostname of the manager LXC (legacy variable name)"
   type        = string
   default     = "netautoai"
 }
 
 variable "vm_id" {
-  description = "Proxmox VM ID"
+  description = "Proxmox CT ID of the manager LXC (legacy variable name)"
   type        = number
   default     = 9100
 }
 
 variable "vm_cores" {
-  description = "Number of CPU cores"
+  description = "Number of CPU cores for the manager LXC"
   type        = number
   default     = 4
   validation {
@@ -83,9 +89,9 @@ variable "vm_cores" {
 }
 
 variable "vm_memory" {
-  description = "Memory in MB"
+  description = "Memory in MB for the manager LXC"
   type        = number
-  default     = 8192
+  default     = 6144
   validation {
     condition     = var.vm_memory >= 1024 && var.vm_memory <= 32768
     error_message = "vm_memory must be between 1024 MB (1 GB) and 32768 MB (32 GB)."
@@ -93,19 +99,19 @@ variable "vm_memory" {
 }
 
 variable "vm_disk_size" {
-  description = "Disk size in GB (must be >= the cloud image's size)"
+  description = "Root filesystem size in GB for the manager LXC"
   type        = number
-  default     = 64
+  default     = 30
   validation {
     condition     = var.vm_disk_size >= 8 && var.vm_disk_size <= 500
     error_message = "vm_disk_size must be between 8 GB and 500 GB."
   }
 }
 
-# --- Cloud-init ---
+# --- LXC initialization ---
 
 variable "vm_ip_address" {
-  description = "Static CIDR (e.g. 192.168.1.50/24) or \"dhcp\""
+  description = "Static CIDR (e.g. 192.168.1.50/24) or \"dhcp\" for the manager LXC"
   type        = string
   default     = "dhcp"
   validation {
@@ -125,25 +131,31 @@ variable "vm_ip_gateway" {
 }
 
 variable "dns_servers" {
-  description = "DNS servers for the VM"
+  description = "DNS servers for the LXCs"
   type        = list(string)
   default     = ["1.1.1.1", "8.8.8.8"]
 }
 
 variable "ci_user" {
-  description = "Cloud-init user account to create"
+  description = "Legacy input retained for existing tfvars; ignored because LXC initialization configures root"
   type        = string
   default     = "debian"
 }
 
 variable "ci_password" {
-  description = "Cloud-init user account password"
+  description = "Password assigned to the LXC root account"
   type        = string
   sensitive   = true
-  default     = "debian"
+  default     = null
 }
 
 variable "ssh_public_keys" {
-  description = "SSH public keys authorized for ci_user"
+  description = "SSH public keys authorized for the LXC root account"
   type        = list(string)
+}
+
+variable "vm_swap" {
+  description = "Swap size in MB for the manager LXC"
+  type        = number
+  default     = 512
 }

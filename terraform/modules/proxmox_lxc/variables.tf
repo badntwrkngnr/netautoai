@@ -14,11 +14,19 @@ variable "datastore_id" {
   type = string
 }
 
+variable "template_file_id" {
+  type = string
+}
+
 variable "cores" {
   type = number
 }
 
 variable "memory" {
+  type = number
+}
+
+variable "swap" {
   type = number
 }
 
@@ -35,14 +43,8 @@ variable "vlan_id" {
   default = null
 }
 
-variable "image_file_id" {
-  description = "file_id of the downloaded/imported disk image to clone the VM disk from"
-  type        = string
-}
-
 variable "ip_address" {
-  description = "CIDR address or \"dhcp\""
-  type        = string
+  type = string
 }
 
 variable "ip_gateway" {
@@ -55,16 +57,24 @@ variable "dns_servers" {
   default = []
 }
 
-variable "ci_user" {
-  type = string
-}
-
 variable "ci_password" {
-  type = string
+  type      = string
+  sensitive = true
+  default   = null
 }
 
 variable "ci_ssh_keys" {
   type = list(string)
+}
+
+variable "unprivileged" {
+  type    = bool
+  default = false
+}
+
+variable "kvm_enabled" {
+  type    = bool
+  default = false
 }
 
 variable "tags" {
