@@ -77,6 +77,11 @@ variable "kvm_enabled" {
   default = false
 }
 
+variable "kmsg_enabled" {
+  type    = bool
+  default = false
+}
+
 variable "tags" {
   type    = list(string)
   default = []

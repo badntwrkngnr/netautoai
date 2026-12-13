@@ -40,7 +40,7 @@
         NETBOX_TOKEN: "{{ netbox_superuser_api_token }}"
       changed_when: true
 
-- name: Deploy topology on the lab VM
+- name: Deploy topology on the lab LXC
   hosts: lab
   become: true
   vars:
@@ -58,11 +58,11 @@
       ansible.builtin.assert:
         that: clab_image_check.results | selectattr('rc', 'ne', 0) | list | length == 0
         fail_msg: >-
-          Missing images on the lab VM:
+          Missing images on the lab LXC:
           {{ clab_image_check.results | selectattr('rc', 'ne', 0) | map(attribute='item') | list }}.
           Build them with hellt/vrnetlab (see containerlab/README.md).
 
-    - name: Copy topology to the lab VM
+    - name: Copy topology to the lab LXC
       ansible.builtin.copy:
         src: "{{ clab_topology_local }}"
         dest: "{{ clab_topology_remote }}"

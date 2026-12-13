@@ -2,12 +2,14 @@
 # k3s_channel: stable
 # k3s_disable: []                 # e.g. ["traefik"] once you settle on an ingress strategy
 
+k3s_kubeconfig_path: "{{ playbook_dir }}/.kube/manager-node-k3s.yaml"
+
 # --- containerlab (shared by the manager and lab groups) ---
 # Mgmt subnet of the lab; must match MGMT_SUBNET in scripts/netbox_to_containerlab.py
 clab_mgmt_subnet: 172.20.20.0/24
-# Manager VM LAN IP (same address the `common` role pins in rc.local)
-clab_manager_ip: 192.168.3.252
-# LAN IP of the lab VM (= lab_vm_ip_address in Terraform, without the /prefix).
+# Manager LXC LAN IP (same address the `common` role pins in rc.local)
+clab_manager_ip: 192.168.100.252
+# LAN IP of the lab LXC (= lab_vm_ip_address in Terraform, without the /prefix).
 # The `common` role routes clab_mgmt_subnet via this address so k3s pods can
 # reach lab nodes.
-clab_lab_vm_ip: "192.168.3.251"
+clab_lab_vm_ip: "192.168.100.251"

@@ -10,9 +10,10 @@ terraform {
 }
 
 provider "proxmox" {
-  endpoint  = var.proxmox_endpoint
-  api_token = var.proxmox_api_token
-  insecure  = var.proxmox_insecure
+  endpoint = var.proxmox_endpoint
+  username = var.proxmox_api_username
+  password = var.proxmox_ssh_password
+  insecure = var.proxmox_insecure
 
   ssh {
     # Change agent to false

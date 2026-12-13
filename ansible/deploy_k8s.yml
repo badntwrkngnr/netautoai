@@ -4,7 +4,7 @@
   connection: local
   become: false
   vars:
-    kubeconfig_path: "{{ playbook_dir }}/.kube/manager-node-k3s.yaml"
+    kubeconfig_path: "{{ k3s_kubeconfig_path }}"
   pre_tasks:
     - name: Ensure python kubernetes client is installed
       block:
@@ -22,6 +22,14 @@
               - jsonpatch
             state: present
             extra_args: --break-system-packages
+    - name: Install native Docker credential helper on Apple Silicon
+      community.general.homebrew:
+        name: docker-credential-helper
+        path: /opt/homebrew/bin
+        state: present
+      when:
+        - ansible_facts['system'] == "Darwin"
+        - ansible_facts['architecture'] in ["arm64", "aarch64"]
   tasks:
     - name: Apply namespace
       kubernetes.core.k8s:
@@ -65,18 +73,6 @@
         state: present
         src: "{{ playbook_dir }}/../k8s/netbox/netbox.yaml"
 
-    - name: Ensure empty Docker config for anonymous OCI Helm pulls
-      ansible.builtin.file:
-        path: "{{ playbook_dir }}/.docker-empty"
-        state: directory
-        mode: "0700"
-
-    - name: Write empty Docker config
-      ansible.builtin.copy:
-        dest: "{{ playbook_dir }}/.docker-empty/config.json"
-        content: "{}"
-        mode: "0600"
-
     - name: Render Infrahub Helm values
       ansible.builtin.template:
         src: templates/infrahub-values.yaml.j2
@@ -93,7 +89,7 @@
         values_files:
           - "{{ playbook_dir }}/.infrahub-values.yaml"
       environment:
-        DOCKER_CONFIG: "{{ playbook_dir }}/.docker-empty"
+        PATH: "{{ '/opt/homebrew/bin:' if ansible_facts['system'] == 'Darwin' and ansible_facts['architecture'] in ['arm64', 'aarch64'] else '' }}{{ ansible_facts['env']['PATH'] }}"
     
     - name: Apply Infrahub IngressRoute
       kubernetes.core.k8s:

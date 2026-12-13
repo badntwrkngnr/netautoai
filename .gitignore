@@ -9,6 +9,7 @@ terraform/terraform.tfvars.*
 # Ansible
 ansible/group_vars/all/vault.yml
 ansible/.docker-empty/
+ansible/.helm-home/
 *.retry
 
 # K8s

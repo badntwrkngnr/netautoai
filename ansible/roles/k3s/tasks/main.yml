@@ -39,23 +39,31 @@
     daemon_reload: true
 
 - name: Wait for node to report Ready
-  ansible.builtin.command: k3s kubectl get nodes
+  ansible.builtin.command: /usr/local/bin/k3s kubectl get nodes
   register: k3s_node_status
   until: "' Ready ' in k3s_node_status.stdout"
   retries: 12
   delay: 10
   changed_when: false
 
+- name: Ensure kubeconfig directory exists on the control node
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "{{ k3s_kubeconfig_path | dirname }}"
+    state: directory
+    mode: "0700"
+
 - name: Fetch kubeconfig to control node
   ansible.builtin.fetch:
     src: /etc/rancher/k3s/k3s.yaml
-    dest: "{{ playbook_dir }}/../.kube/{{ inventory_hostname }}-k3s.yaml"
+    dest: "{{ k3s_kubeconfig_path }}"
     flat: true
 
 - name: Point fetched kubeconfig at the manager node's address
   delegate_to: localhost
   become: false
   ansible.builtin.replace:
-    path: "{{ playbook_dir }}/../.kube/{{ inventory_hostname }}-k3s.yaml"
+    path: "{{ k3s_kubeconfig_path }}"
     regexp: 'server: https://127\.0\.0\.1:6443'
     replace: "server: https://{{ ansible_host }}:6443"

@@ -1,4 +1,9 @@
 ---
+- name: Configure Proxmox kernel prerequisites for k3s
+  hosts: proxmox
+  become: true
+  roles:
+    - proxmox_k3s_host
 
 - name: Bootstrap manager node
   hosts: manager-node

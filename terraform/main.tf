@@ -35,6 +35,7 @@ module "manager_lxc" {
 
   unprivileged = false
   kvm_enabled  = false
+  kmsg_enabled = true
 
   tags = ["opentofu", "lxc", "manager-node"]
 }

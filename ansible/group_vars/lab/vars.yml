@@ -11,8 +11,3 @@ clab_allowed_sources:
 clab_required_images:
   - vrnetlab/cisco_iol:17.12.01
   - vrnetlab/cisco_iol:l2-17.12.01
-
-clab_sysctls:
-  fs.inotify.max_user_instances: 4096
-  fs.inotify.max_user_watches: 524288
-  fs.inotify.max_queued_events: 524288

@@ -13,20 +13,16 @@ passthrough resource options.
 
 ## One-time Proxmox setup
 
-**1. Create an API token**
+**1. Configure Proxmox root authentication**
 
-The provider needs a `root@pam` API token to configure `keyctl` and device
-passthrough on the containers:
+Proxmox rejects LXC feature-flag changes through API-token authentication,
+including tokens owned by `root@pam`. This provider configuration therefore
+uses the `root@pam` username/password for both the API and SSH:
 
-```bash
-pveum user token add root@pam tofu-lxc --privsep 0
-```
-
-The command prints the token secret once. Set `proxmox_api_token` to
-`root@pam!tofu-lxc=<secret>`. If the token currently in use was created with
-privilege separation enabled, create a new token with `--privsep 0`; the LXC
-feature flags and KVM device passthrough require the full `root@pam` identity.
-This token has broad privileges; protect it like a root credential.
+Set `proxmox_api_username` to `root@pam` and `proxmox_ssh_password` to the
+Proxmox root password in the untracked `terraform.tfvars` file. This is a
+high-privilege credential; protect it and never commit it. The old
+`proxmox_api_token` variable is accepted only for compatibility and is ignored.
 
 **2. Configure storage**
 
@@ -35,11 +31,40 @@ This token has broad privileges; protect it like a root credential.
 - `template_datastore_id` is the storage for the downloaded `vztmpl` file. It
   must have **Container template** content enabled (usually `local`).
 
-**3. Enable KVM on the Proxmox host**
+**3. Enable KMSG, TUN, and KVM on the Proxmox host**
 
-Enable Intel VT-x or AMD-V in the host firmware and ensure `/dev/kvm` exists
-on the Proxmox node. The lab container is privileged and receives this device
-through Proxmox's device passthrough setting.
+Ensure `/dev/kmsg` and `/dev/net/tun` exist on the Proxmox node. The manager
+receives `/dev/kmsg` for the k3s kubelet and both containers receive
+`/dev/net/tun` so `tailscaled` can create its tunnel interface. If TUN is
+missing, load the `tun` module on the Proxmox host (not inside the LXC). For
+Cisco IOL, also enable Intel VT-x or AMD-V in firmware and ensure `/dev/kvm`
+exists; only the privileged lab container receives that device.
+
+Kernel-wide sysctls cannot be changed from inside an LXC. Configure these on
+the Proxmox host so the k3s kubelet can start and Containerlab can use higher
+inotify limits. These settings affect the Proxmox host and all its containers.
+In particular, `kernel.panic_on_oops=1` can panic and reboot the host after a
+kernel oops. The Ansible `proxmox_k3s_host` role applies these settings when
+you run `ansible/site.yml`; configure the Proxmox SSH target in
+`ansible/inventory/hosts.yml` first. The commands below are the manual
+equivalent.
+
+```bash
+modprobe br_netfilter
+printf 'br_netfilter\n' >/etc/modules-load.d/99-netautoai.conf
+
+cat >/etc/sysctl.d/99-netautoai.conf <<'EOF'
+vm.overcommit_memory=1
+vm.panic_on_oom=0
+kernel.panic=10
+kernel.panic_on_oops=1
+net.netfilter.nf_conntrack_max=131072
+fs.inotify.max_user_instances=4096
+fs.inotify.max_user_watches=524288
+fs.inotify.max_queued_events=524288
+EOF
+sysctl --system
+```
 
 **4. SSH access for the provider**
 
@@ -52,8 +77,8 @@ The provider uses SSH for some node-level operations. The machine running
 ```bash
 cd terraform
 cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars with the endpoint, API token, node, SSH credentials,
-# network addresses, and public keys.
+# Edit terraform.tfvars with the endpoint, root password, node, network
+# addresses, and public keys.
 
 tofu init
 tofu plan
@@ -61,10 +86,11 @@ tofu apply
 ```
 
 On first apply, OpenTofu downloads the Debian 13 LXC template and creates the
-two containers. Both use `nesting` and `keyctl`; the lab container additionally
-gets `/dev/kvm`. The default rootfs size and memory limit are 30 GB and 6 GB
-per container. Adjust the existing `vm_*` and `lab_vm_*` variables in
-`terraform.tfvars` as needed; the `vm_*` names remain for compatibility.
+two containers. Both use `nesting`, `keyctl`, and `/dev/net/tun`; the manager
+also gets `/dev/kmsg`, and the lab gets `/dev/kvm`. The default rootfs size and
+memory limit are 30 GB and 6 GB per container. Adjust the existing `vm_*` and
+`lab_vm_*` variables in `terraform.tfvars` as needed; the `vm_*` names remain
+for compatibility.
 `ci_user` is also retained for older tfvars files but no longer changes the
 login account: the supplied SSH keys are installed for `root`.
 

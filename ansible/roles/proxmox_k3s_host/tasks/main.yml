@@ -1,0 +1,34 @@
+---
+- name: Persist br_netfilter module loading
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/99-netautoai.conf
+    content: |
+      br_netfilter
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Load br_netfilter on the Proxmox host
+  community.general.modprobe:
+    name: br_netfilter
+    state: present
+
+- name: Configure host kernel settings required by k3s and Containerlab
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-netautoai.conf
+    content: |
+      vm.overcommit_memory=1
+      vm.panic_on_oom=0
+      kernel.panic=10
+      kernel.panic_on_oops=1
+      net.netfilter.nf_conntrack_max=131072
+      fs.inotify.max_user_instances=4096
+      fs.inotify.max_user_watches=524288
+      fs.inotify.max_queued_events=524288
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply host kernel settings
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-netautoai.conf
+  changed_when: false

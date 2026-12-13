@@ -56,7 +56,11 @@ resource "proxmox_virtual_environment_container" "container" {
   }
 
   dynamic "device_passthrough" {
-    for_each = var.kvm_enabled ? ["/dev/kvm"] : []
+    for_each = concat(
+      var.kvm_enabled ? ["/dev/kvm"] : [],
+      ["/dev/net/tun"],
+      var.kmsg_enabled ? ["/dev/kmsg"] : [],
+    )
 
     content {
       path = device_passthrough.value

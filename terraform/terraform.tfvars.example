@@ -1,7 +1,7 @@
-proxmox_endpoint  = "https://your-proxmox-host:8006/"
-proxmox_api_token = "root@pam!your-token-name=YOUR-API-TOKEN-UUID"
-proxmox_node      = "your-node-name"
-proxmox_insecure  = false
+proxmox_endpoint     = "https://your-proxmox-host:8006/"
+proxmox_api_username = "root@pam"
+proxmox_node         = "your-node-name"
+proxmox_insecure     = false
 proxmox_ssh_username = "root"
 proxmox_ssh_password = "CHANGEME"
 

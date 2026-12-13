@@ -10,9 +10,16 @@ variable "proxmox_endpoint" {
 }
 
 variable "proxmox_api_token" {
-  description = "API token in the form 'user@realm!tokenid=uuid'"
+  description = "Legacy input retained for existing tfvars; API tokens cannot configure the LXC features used here"
   type        = string
   sensitive   = true
+  default     = null
+}
+
+variable "proxmox_api_username" {
+  description = "Proxmox API username; must be root@pam for LXC feature configuration"
+  type        = string
+  default     = "root@pam"
 }
 
 variable "proxmox_insecure" {
@@ -28,7 +35,7 @@ variable "proxmox_ssh_username" {
 }
 
 variable "proxmox_ssh_password" {
-  description = "SSH password the provider uses for node-level operations"
+  description = "root@pam password used for Proxmox API and SSH authentication"
   type        = string
   sensitive   = true
 }
