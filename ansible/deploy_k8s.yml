@@ -35,12 +35,14 @@
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/namespaces.yml"
 
     - name: Customize bundled Traefik
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/traefik/helmchartconfig.yaml"
 
     - name: Render and apply application secrets
@@ -59,18 +61,21 @@
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/grafana/grafana.yaml"
 
     - name: Apply Zabbix manifests
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/zabbix/zabbix.yaml"
 
     - name: Apply Netbox manifests
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/netbox/netbox.yaml"
 
     - name: Render Infrahub Helm values
@@ -95,16 +100,19 @@
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/infrahub/ingressroute.yaml"
 
     - name: Apply Hermes Agent manifests
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/hermes/hermes.yaml"
 
     - name: Apply Hermes IngressRoute
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         state: present
+        apply: true
         src: "{{ playbook_dir }}/../k8s/hermes/ingressroute.yaml"

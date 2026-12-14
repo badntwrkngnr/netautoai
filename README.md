@@ -13,9 +13,10 @@ declarative infrastructure.
 | **Grafana**  | Dashboards, using Zabbix as a data source                | Raw k8s manifests         |
 | **Netbox**   | DCIM/IPAM — source of truth for network documentation    | Raw k8s manifests         |
 | **Infrahub** | Graph-based source of truth, synced from Netbox          | Official Helm chart       |
+| **Hermes Agent** | AI agent and dashboard integrated with Infrahub       | Raw k8s manifests         |
 | **Traefik**  | Ingress controller, bundled with k3s                     | k3s built-in (customized) |
 
-All services run as Kubernetes workloads in the `automation` namespace on a single-node k3s cluster, provisioned via Terraform and bootstrapped/deployed via Ansible. Kubernetes manifests for Netbox, Zabbix, and Grafana include resource requests/limits and liveness/readiness probes to improve stability.
+All application services run as Kubernetes workloads in the `automation` namespace on a single-node k3s cluster, provisioned via Terraform and bootstrapped/deployed via Ansible. Kubernetes manifests include resource requests/limits and health probes to improve stability.
 
 ## Architecture
 
@@ -24,13 +25,10 @@ All services run as Kubernetes workloads in the `automation` namespace on a sing
                  │            Manager LXC (netautoai)         │
                  │            Proxmox + k3s + Tailscale       │
                  │                                            │
-   Tailnet ──────┤   Traefik (k3s built-in ingress)           │
-  (MagicDNS)     │   ┌────────┬─────────┬──────────┬────────┐ │
-                 │   │ :8080  │  :8081  │  :8082   │ :8083  │ │
-                 │   │Grafana │ Netbox  │ Zabbix   │Infrahub│ │
-                 │   └────┬───┴────┬────┴────┬─────┴───┬────┘ │
-                 │        │        │         │         │      │
-                 │   namespace: automation (k3s, single node) │
+   Tailnet ──────┤   Traefik (k3s built-in ingress)                    │
+  (MagicDNS)     │   :8080 Grafana | :8081 Netbox | :8082 Zabbix        │
+                 │   :8083 Infrahub | :8084 Hermes Agent                │
+                 │   namespace: automation (k3s, single node)           │
                  └───────────────────────┬────────────────────┘
                                          │
                                      tailscale0
@@ -62,6 +60,7 @@ Storage is handled by k3s's bundled `local-path` provisioner — every stateful 
 │   │   ├── tailscale/              
 │   │   └── k3s/                   
 │   ├── templates/                 
+│   │   └── hermes-secret.yaml.j2
 │   ├── requirements.yml            
 │   ├── site.yml                    
 │   └── deploy_k8s.yml              
@@ -72,7 +71,9 @@ Storage is handled by k3s's bundled `local-path` provisioner — every stateful 
 │   ├── grafana/grafana.yaml
 │   ├── zabbix/zabbix.yaml
 │   ├── netbox/netbox.yaml
-│   └── infrahub/ingressroute.yaml  
+│   ├── hermes/hermes.yaml
+│   ├── hermes/ingressroute.yaml
+│   └── infrahub/ingressroute.yaml
 ├── terraform/                      
 ├── scripts/                        
 ├── ansible.cfg
@@ -144,6 +145,15 @@ Required variables:
 - `infrahub_agent_token`
 - `infrahub_neo4j_password`
 - `infrahub_rabbitmq_password`
+- `hermes_api_server_key`
+- `hermes_dashboard_username`
+- `hermes_dashboard_password`
+- `hermes_dashboard_secret`
+
+At least one LLM provider key is needed for Hermes to make model requests:
+`hermes_openrouter_api_key`,
+`hermes_anthropic_api_key`, or `hermes_openai_api_key`. These can be left empty
+if you only want to deploy the service without model access.
 
 Generate UUID-style tokens with: `python3 -c "import uuid; print(uuid.uuid4())"`
 
@@ -166,7 +176,9 @@ Verify with `KUBECONFIG=ansible/.kube/manager-node-k3s.yaml kubectl get nodes` �
    ansible-playbook -i ansible/inventory/hosts.yml ansible/deploy_k8s.yml --ask-vault-pass
 ```
 
-This applies the namespace, Traefik customization, all per-service manifests, and installs Infrahub via its official Helm chart.
+This applies the namespace, Traefik customization, all per-service manifests (including Hermes Agent and its dashboard route), and installs Infrahub via its official Helm chart. Hermes reads its API and dashboard credentials from Ansible Vault and uses `infrahub_admin_token` to connect to Infrahub.
+
+Raw Kubernetes manifests are applied declaratively so removed fields are reconciled on later runs. Rendered Secret resources are updated separately to avoid storing their values in apply annotations.
 
 ### 6. **Approve pnetlab's subnet routes**
 
@@ -180,13 +192,17 @@ In the Tailscale admin console, approve the route(s) advertised by `pnetlab`.
 | Netbox            | `http://netautoai:8081` |
 | Zabbix            | `http://netautoai:8082` |
 | Infrahub          | `http://netautoai:8083` |
+| Hermes dashboard  | `http://netautoai:8084` |
 | Traefik dashboard | `http://netautoai:8090` |
+
+The Hermes dashboard uses the Basic Auth username and password configured in
+Ansible Vault.
 
 ## Notes for future-me
 
 A few things worth knowing if anything ever needs rebuilding from scratch:
 
-- **CPU sizing matters more than it looks.** Running Netbox, Zabbix, Grafana, and Infrahub's full stack (Neo4j, RabbitMQ, Prefect, plus its own Postgres) concurrently needs meaningfully more than 4 vCPUs once Neo4j's resource requests are accounted for — the original Terraform default was too low and had to be increased on the Proxmox side.
+- **CPU sizing matters more than it looks.** Running Netbox, Zabbix, Grafana, Infrahub's full stack (Neo4j, RabbitMQ, Prefect, plus its own Postgres), and Hermes concurrently needs meaningfully more than 4 vCPUs once their resource requests are accounted for — the original Terraform default was too low and had to be increased on the Proxmox side.
 - **Neo4j's password and Infrahub's connection credentials are two separate settings.** Setting the Neo4j subchart's password does *not* automatically propagate to `infrahub-server`/`infrahub-task-worker` — they each need their own `INFRAHUB_DB_USERNAME`/`INFRAHUB_DB_PASSWORD` (and `INFRAHUB_BROKER_USERNAME`/`PASSWORD` for RabbitMQ) explicitly set to match, or they'll silently fall back to the chart's defaults and fail to authenticate. See `ansible/templates/infrahub-values.yaml.j2`.
 - **After recreating an LXC, it has a new SSH host key.** Run `ssh-keygen -R <ip>` or rely on `ansible.cfg`'s `host_key_checking = False`.
 - **A reused/expired Tailscale authkey hangs silently.** If the `tailscale up` task in the `k3s` role (sic — `tailscale` role) never completes, it's usually an authkey that's already been consumed; generate a new one in the Tailscale admin console.

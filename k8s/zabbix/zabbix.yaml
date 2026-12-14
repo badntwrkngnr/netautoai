@@ -7,13 +7,6 @@ spec:
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: { name: zabbix-server-data, namespace: automation }
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources: { requests: { storage: 1Gi } }
----
-apiVersion: v1
-kind: PersistentVolumeClaim
 metadata: { name: zabbix-snmptraps-data, namespace: automation }
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -82,7 +75,6 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: zabbix-secrets, key: db-password } }
           volumeMounts:
-            - { name: server-data, mountPath: /var/lib/zabbix }
             - { name: snmptraps, mountPath: /var/lib/zabbix/snmptraps, readOnly: true }
           resources:
             requests:
@@ -98,7 +90,6 @@ spec:
             tcpSocket:
               port: 10051
       volumes:
-        - { name: server-data, persistentVolumeClaim: { claimName: zabbix-server-data } }
         - { name: snmptraps, persistentVolumeClaim: { claimName: zabbix-snmptraps-data } }
 ---
 apiVersion: v1
