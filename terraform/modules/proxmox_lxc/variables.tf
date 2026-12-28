@@ -90,5 +90,5 @@ variable "tags" {
 variable "started" {
   description = "Whether to start the LXC container."
   type        = bool
-  default     = false
+  default     = true
 }
