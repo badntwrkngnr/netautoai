@@ -4,6 +4,7 @@ resource "proxmox_virtual_environment_container" "container" {
   vm_id        = var.vm_id
   unprivileged = var.unprivileged
   tags         = var.tags
+  started      = var.started
 
   cpu {
     cores = var.cores

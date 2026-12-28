@@ -86,3 +86,9 @@ variable "tags" {
   type    = list(string)
   default = []
 }
+
+variable "started" {
+  description = "Whether to start the LXC container."
+  type        = bool
+  default     = false
+}
