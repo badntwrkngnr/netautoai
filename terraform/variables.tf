@@ -166,3 +166,73 @@ variable "vm_swap" {
   type        = number
   default     = 512
 }
+
+# --- NetOps LXC sizing & networking ---
+
+variable "netops_vm_name" {
+  description = "Hostname of the NetOps LXC"
+  type        = string
+  default     = "netops"
+}
+
+variable "netops_vm_id" {
+  description = "Proxmox CT ID of the NetOps LXC"
+  type        = number
+  default     = 9102
+}
+
+variable "netops_vm_cores" {
+  description = "Number of CPU cores for the NetOps LXC"
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.netops_vm_cores >= 1 && var.netops_vm_cores <= 16
+    error_message = "netops_vm_cores must be between 1 and 16."
+  }
+}
+
+variable "netops_vm_memory" {
+  description = "Memory in MB for the NetOps LXC"
+  type        = number
+  default     = 4096
+  validation {
+    condition     = var.netops_vm_memory >= 1024 && var.netops_vm_memory <= 32768
+    error_message = "netops_vm_memory must be between 1024 MB (1 GB) and 32768 MB (32 GB)."
+  }
+}
+
+variable "netops_vm_swap" {
+  description = "Swap size in MB for the NetOps LXC"
+  type        = number
+  default     = 512
+}
+
+variable "netops_vm_disk_size" {
+  description = "Root filesystem size in GB for the NetOps LXC"
+  type        = number
+  default     = 20
+  validation {
+    condition     = var.netops_vm_disk_size >= 8 && var.netops_vm_disk_size <= 500
+    error_message = "netops_vm_disk_size must be between 8 GB and 500 GB."
+  }
+}
+
+variable "netops_vm_ip_address" {
+  description = "Static CIDR (e.g. 192.168.100.250/24) or \"dhcp\" for the NetOps LXC"
+  type        = string
+  default     = "dhcp"
+  validation {
+    condition     = var.netops_vm_ip_address == "dhcp" || can(cidrhost(var.netops_vm_ip_address, 0))
+    error_message = "netops_vm_ip_address must be a valid CIDR (e.g. 192.168.100.250/24) or the literal string 'dhcp'."
+  }
+}
+
+variable "netops_vm_ip_gateway" {
+  description = "Gateway IP, required only when netops_vm_ip_address is static"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.netops_vm_ip_gateway == null || can(regex("^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$", var.netops_vm_ip_gateway))
+    error_message = "netops_vm_ip_gateway must be a valid IPv4 address or null."
+  }
+}

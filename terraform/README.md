@@ -1,12 +1,13 @@
 # Terraform/OpenTofu - Proxmox LXC containers
 
-Provisions two Debian 13 LXC containers on Proxmox VE with the
+Provisions three Debian 13 LXC containers on Proxmox VE with the
 [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox/latest)
 provider:
 
 - `netautoai` runs k3s and the manager services.
 - `netautoai-lab` runs Docker and Containerlab, with `/dev/kvm` passed through
   for the IOL nodes.
+- `netops` runs the NetOps network automation platform (see [`docs/netops.md`](../docs/netops.md)).
 
 The configuration requires `bpg/proxmox` `~> 0.113.1` for the LXC device
 passthrough resource options.
@@ -86,11 +87,12 @@ tofu apply
 ```
 
 On first apply, OpenTofu downloads the Debian 13 LXC template and creates the
-two containers. Both use `nesting`, `keyctl`, and `/dev/net/tun`; the manager
+three containers. All use `nesting`, `keyctl`, and `/dev/net/tun`; the manager
 also gets `/dev/kmsg`, and the lab gets `/dev/kvm`. The default rootfs size and
-memory limit are 30 GB and 6 GB per container. Adjust the existing `vm_*` and
-`lab_vm_*` variables in `terraform.tfvars` as needed; the `vm_*` names remain
-for compatibility.
+memory limit are 30 GB / 6 GB for `netautoai` and `netautoai-lab`, and
+20 GB / 4 GB for `netops`. Adjust the `vm_*`, `lab_vm_*`, and `netops_vm_*`
+variables in `terraform.tfvars` as needed; the `vm_*` names remain for
+compatibility.
 `ci_user` is also retained for older tfvars files but no longer changes the
 login account: the supplied SSH keys are installed for `root`.
 
@@ -99,6 +101,7 @@ login account: the supplied SSH keys are installed for `root`.
 ```bash
 tofu output manager_vm_ipv4_addresses
 tofu output lab_vm_ipv4_addresses
+tofu output netops_vm_ipv4_addresses
 ```
 
 The outputs are maps keyed by interface name (`eth0`). Use the LAN addresses

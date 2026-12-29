@@ -22,24 +22,34 @@ All application services run as Kubernetes workloads in the `automation` namespa
 
 ```bash
                  ┌────────────────────────────────────────────┐
-                 │            Manager LXC (netautoai)         │
+                 │         Manager LXC (netautoai, CT 9100)   │
                  │            Proxmox + k3s + Tailscale       │
                  │                                            │
-   Tailnet ──────┤   Traefik (k3s built-in ingress)                    │
-  (MagicDNS)     │   :8080 Grafana | :8081 Netbox | :8082 Zabbix        │
-                 │   :8083 Infrahub | :8084 Hermes Agent                │
-                 │   namespace: automation (k3s, single node)           │
-                 └───────────────────────┬────────────────────┘
-                                         │
-                                     tailscale0
-                                         │
-                              ┌──────────┴───────────┐
-                              │  pnetlab subnet(s)   │
-                              │ (lab devices, SNMP)  │
-                              └──────────────────────┘
+   Tailnet ──────┤   Traefik (k3s built-in ingress)           │
+  (MagicDNS)     │   :8080 Grafana | :8081 Netbox | :8082 Zabbix
+                 │   :8083 Infrahub | :8084 Hermes Agent      │
+                 │   namespace: automation (k3s, single node) │
+                 └──────────┬───────────────────────┬─────────┘
+                            │                       │
+                       tailscale0                LAN route
+                            │              (172.20.20.0/24 via .251)
+                 ┌──────────┴───────────┐  ┌────────┴──────────────────────┐
+                 │  pnetlab subnet(s)   │  │ Lab LXC (netautoai-lab, 9101) │
+                 │ (lab devices, SNMP)  │  │ Docker + Containerlab (IOL)   │
+                 └──────────────────────┘  └───────────────────────────────┘
+
+                 ┌────────────────────────────────────────────┐
+                 │          NetOps LXC (netops, CT 9102)      │
+                 │     Debian 13 LXC — see docs/netops.md     │
+                 └────────────────────────────────────────────┘
 ```
 
-Each service is reachable on its own static port via Traefik, customized through a `HelmChartConfig` to add entrypoints alongside the default ones k3s ships with. This mirrors the original Docker Compose design (one port per service on a single Tailscale hostname) rather than per-service hostnames, since it was the lower-friction path for a single-node homelab.
+In addition to the manager LXC (`netautoai`), OpenTofu provisions two companion LXCs on Proxmox:
+
+- **`netautoai-lab` (`terraform/lab.tf`, CT `9101`)**: runs Docker and Containerlab with Cisco IOL nodes, generated dynamically from NetBox — see [`containerlab/README.md`](containerlab/README.md).
+- **`netops` (`terraform/main.tf`, CT `9102`)**: dedicated Debian 13 LXC for the NetOps AI network automation platform — see [`docs/netops.md`](docs/netops.md).
+
+Each service on `netautoai` is reachable on its own static port via Traefik, customized through a `HelmChartConfig` to add entrypoints alongside the default ones k3s ships with. This mirrors the original Docker Compose design (one port per service on a single Tailscale hostname) rather than per-service hostnames, since it was the lower-friction path for a single-node homelab.
 
 Storage is handled by k3s's bundled `local-path` provisioner — every stateful service's data lives in a `PersistentVolumeClaim` backed by a directory on the manager LXC's root filesystem.
 
@@ -48,35 +58,58 @@ Storage is handled by k3s's bundled `local-path` provisioner — every stateful 
 ```bash
 .
 ├── ansible/
+│   ├── ansible.cfg
+│   ├── collections/
+│   │   └── requirements.yml
 │   ├── inventory/
 │   │   └── hosts.yml
 │   ├── group_vars/
-│   │   └── all/
-│   │       ├── vars.yml           
-│   │       ├── vault.yml          # encrypted secrets (see below)
-│   │       └── vault.yml.example
+│   │   ├── all/
+│   │   │   ├── vars.yml
+│   │   │   ├── vault.yml            # encrypted secrets (gitignored)
+│   │   │   └── vault.yml.example
+│   │   └── lab/
+│   │       └── vars.yml             # Containerlab version, images, allowed sources
 │   ├── roles/
-│   │   ├── common/                 
-│   │   ├── tailscale/              
-│   │   └── k3s/                   
-│   ├── templates/                 
-│   │   └── hermes-secret.yaml.j2
-│   ├── requirements.yml            
-│   ├── site.yml                    
-│   └── deploy_k8s.yml              
+│   │   ├── common/                  # base packages, ufw, static route & iptables to lab
+│   │   ├── containerlab/            # Containerlab + clab-docker-user systemd service
+│   │   ├── docker/                  # Docker Engine for netautoai-lab
+│   │   ├── k3s/                     # k3s installation and kubeconfig fetch
+│   │   ├── lab_base/                # base packages & ufw for netautoai-lab
+│   │   ├── proxmox_k3s_host/        # br_netfilter & sysctls on the Proxmox host
+│   │   └── tailscale/               # Tailscale setup and subnet route acceptance
+│   ├── templates/
+│   │   ├── grafana-secret.yaml.j2
+│   │   ├── hermes-secret.yaml.j2
+│   │   ├── infrahub-values.yaml.j2
+│   │   ├── netbox-secret.yaml.j2
+│   │   └── zabbix-secret.yaml.j2
+│   ├── requirements.yml
+│   ├── site.yml                     # Proxmox host prerequisites + manager LXC bootstrap
+│   ├── site_lab.yml                 # netautoai-lab LXC bootstrap (Docker + Containerlab)
+│   ├── deploy_k8s.yml               # Kubernetes workloads & Infrahub Helm chart
+│   └── deploy_containerlab.yml      # Generate topology from NetBox & deploy Containerlab
+├── containerlab/
+│   └── README.md                    # Containerlab, vrnetlab IOL images, and topology workflow
+├── docs/
+│   └── netops.md                    # NetOps LXC installation and integration guide
 ├── k8s/
 │   ├── namespaces.yml
 │   ├── traefik/
-│   │   └── helmchartconfig.yaml    
+│   │   └── helmchartconfig.yaml
 │   ├── grafana/grafana.yaml
 │   ├── zabbix/zabbix.yaml
 │   ├── netbox/netbox.yaml
 │   ├── hermes/hermes.yaml
 │   ├── hermes/ingressroute.yaml
 │   └── infrahub/ingressroute.yaml
-├── terraform/                      
-├── scripts/                        
-├── ansible.cfg
+├── scripts/
+│   ├── netbox_to_containerlab.py    # Generates .clab.yml from NetBox devices tagged `containerlab`
+│   └── netbox_infrahub_sync.py      # Placeholder (TODO) for NetBox -> Infrahub sync
+├── terraform/
+│   ├── main.tf                      # Debian 13 template, manager_lxc, netops_lxc
+│   ├── lab.tf                       # lab_lxc (netautoai-lab)
+│   └── modules/proxmox_lxc/         # Reusable Proxmox LXC module
 └── README.md
 ```
 
@@ -102,7 +135,11 @@ tofu validate
 tofu fmt -check
 
 # Ansible
-cd ansible && ansible-playbook --syntax-check -i inventory/hosts.yml site.yml && ansible-playbook --syntax-check -i inventory/hosts.yml deploy_k8s.yml
+cd ansible && \
+  ansible-playbook --syntax-check -i inventory/hosts.yml site.yml && \
+  ansible-playbook --syntax-check -i inventory/hosts.yml site_lab.yml && \
+  ansible-playbook --syntax-check -i inventory/hosts.yml deploy_k8s.yml && \
+  ansible-playbook --syntax-check -i inventory/hosts.yml deploy_containerlab.yml
 ```
 
 ## Setup
@@ -137,9 +174,12 @@ Required variables:
 - `tailscale_authkey`
 - `grafana_admin_password`
 - `zabbix_db_password`
+- `netbox_superuser_password`
+- `netbox_superuser_api_token` (also used by `deploy_containerlab.yml` / `scripts/netbox_to_containerlab.py`)
 - `netbox_db_password`
 - `netbox_secret_key`
 - `netbox_redis_password`
+- `infrahub_db_password`
 - `infrahub_security_secret_key`
 - `infrahub_admin_token`
 - `infrahub_agent_token`
@@ -183,6 +223,31 @@ Raw Kubernetes manifests are applied declaratively so removed fields are reconci
 ### 6. **Approve pnetlab's subnet routes**
 
 In the Tailscale admin console, approve the route(s) advertised by `pnetlab`.
+
+### 7. **Bootstrap and deploy Containerlab (`netautoai-lab`)**
+
+Bootstrap Docker, Tailscale, Containerlab, and `DOCKER-USER` firewall rules on `netautoai-lab`:
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.yml ansible/site_lab.yml --ask-vault-pass
+```
+
+After building the local Cisco IOL images (`vrnetlab`) and tagging devices with `containerlab` in NetBox, generate and deploy the topology:
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.yml ansible/deploy_containerlab.yml --ask-vault-pass
+```
+
+See [`containerlab/README.md`](containerlab/README.md) for the full workflow, image tags, and routing details.
+
+### 8. **Install NetOps (`netops` LXC)**
+
+See [`docs/netops.md`](docs/netops.md) for preparing the `netops` LXC, running the NetOps installer, integrating with Tailscale/Containerlab, and optionally decommissioning Hermes Agent.
+
+## Scripts
+
+- `scripts/netbox_to_containerlab.py`: queries NetBox for devices tagged `containerlab` (and cables between them) and generates `containerlab/netautoai-lab.clab.yml`. Invoked automatically by `ansible/deploy_containerlab.yml`.
+- `scripts/netbox_infrahub_sync.py`: placeholder (`NotImplementedError`) for future NetBox → Infrahub synchronization.
 
 ## Accessing the services
 

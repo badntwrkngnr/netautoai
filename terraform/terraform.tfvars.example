@@ -25,6 +25,13 @@ lab_vm_memory     = 6144
 lab_vm_swap       = 512
 lab_vm_disk_size  = 30
 
+netops_vm_ip_address = "192.168.1.61/24"
+netops_vm_ip_gateway = "192.168.1.1"
+netops_vm_cores      = 2
+netops_vm_memory     = 4096
+netops_vm_swap       = 512
+netops_vm_disk_size  = 20
+
 dns_servers = ["1.1.1.1", "8.8.8.8"]
 
 ssh_public_keys = [
